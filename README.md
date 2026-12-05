@@ -4,7 +4,7 @@
 
 A terminal-first self-custody cryptocurrency wallet for Linux, adapted from [HODL v0.7.1](https://github.com/kryptic-sh/hodl/tree/v0.7.1). Rust + Ratatui. No full-node sync required; network endpoints provide chain data.
 
-[Installation](INSTALL.md) · [Security model and limitations](SECURITY.md) · [Release notes](RELEASE_NOTES.md) · [Latest release](https://github.com/StinkWind/stink-pocket/releases/latest)
+[Installation](INSTALL.md) · [Security model and limitations](SECURITY.md) · [Release notes](RELEASE_NOTES.md) · [Latest release](https://github.com/StinkWind/stink-pocket/releases/tag/v0.7.1-STK)
 
 | Feature | Description |
 | --- | --- |
