@@ -1,3 +1,5 @@
+![STINK.POCKET — retro terminal crypto wallet release artwork](assets/stink-pocket.webp)
+
 # STINK.POCKET
 
 **STINKWIND // CRYPTO TOOLS** · Hardened edition · v0.7.1-STK · 2026-12-06
