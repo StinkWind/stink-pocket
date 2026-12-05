@@ -1,0 +1,27 @@
+/target
+**/*.rs.bk
+*.pdb
+
+# hodl ships binaries — track Cargo.lock for reproducible CI builds
+# (overrides global *.lock ignore)
+!Cargo.lock
+
+# Local wallet state — never commit
+*.wallet
+/data
+/.hodl
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Private runtime data
+*.vault
+*.vault.tmp
+*.log
+.env
+.env.*
+known_hosts*
+!known_hosts.rs
