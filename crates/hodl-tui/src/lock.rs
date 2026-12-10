@@ -51,6 +51,7 @@ use crate::help::{HelpAction, HelpOverlay};
 #[derive(Debug)]
 pub enum Outcome {
     Quit,
+    Back,
     AutoLocked,
     Unlocked(UnlockedWallet),
     /// User selected a different wallet; re-enter lock screen for that wallet.
@@ -143,7 +144,7 @@ where
         // ── Render ────────────────────────────────────────────────────────
         terminal.draw(|f| {
             let area = f.area();
-            draw_locked(f, area, &mut state);
+            draw_locked(f, area, &mut state, &wallet.name);
             if let Some(ref mut overlay) = help_overlay {
                 overlay.draw(f, area);
             }
@@ -261,7 +262,7 @@ impl LockState {
     pub fn help_lines(&self) -> Vec<(String, String)> {
         vec![
             ("i".into(), "Resume typing from Normal mode".into()),
-            ("Esc".into(), "Return to Normal mode / quit".into()),
+            ("Esc".into(), "Return to Normal mode / back".into()),
             ("Enter".into(), "Submit password".into()),
             (
                 "Esc, w".into(),
@@ -394,7 +395,7 @@ fn handle_key(
     }
 
     if k.code == KeyCode::Esc && state.form.mode == FormMode::Normal {
-        return Some(Outcome::Quit);
+        return Some(Outcome::Back);
     }
 
     // `w` opens the wallet switcher picker.
@@ -486,9 +487,9 @@ impl PickerLogic for WalletPickerSource {
 
 // ── Rendering ─────────────────────────────────────────────────────────────
 
-fn draw_locked(f: &mut ratatui::Frame, area: Rect, state: &mut LockState) {
+fn draw_locked(f: &mut ratatui::Frame, area: Rect, state: &mut LockState, wallet_name: &str) {
     let block = Block::default()
-        .title(" STINK.POCKET • LOCKED ")
+        .title(format!(" STINK.POCKET • LOCKED // {wallet_name} "))
         .borders(Borders::ALL)
         .style(Style::default());
     let inner = block.inner(area);
@@ -558,7 +559,7 @@ fn draw_locked(f: &mut ratatui::Frame, area: Rect, state: &mut LockState) {
         if state.form.mode == FormMode::Insert {
             "type password • enter to submit • esc for commands"
         } else {
-            "i to type • enter to submit • w wallets • esc to quit"
+            "i to type • enter to submit • w wallets • esc back"
         },
         Style::default().fg(Color::DarkGray),
     )))

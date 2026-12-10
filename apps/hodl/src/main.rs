@@ -108,14 +108,14 @@ fn main() -> Result<()> {
 
     init_logging(&data_root)?;
 
-    match cli.cmd.unwrap_or(Cmd::Unlock {
-        name: "default".into(),
-    }) {
+    let Some(cmd) = cli.cmd else {
+        return hodl_tui::run_manager(data_root);
+    };
+    match cmd {
         Cmd::Init { name, keyring } => hodl_tui::run_create(data_root, name, keyring),
         Cmd::Restore { name, keyring } => hodl_tui::run_restore(data_root, name, keyring),
         Cmd::Unlock { name } => {
-            // First-run convenience: bare `hodl` with no vault routes to
-            // onboarding instead of failing with "vault not found".
+            // Preserve the explicit unlock command’s existing first-run behavior.
             if !storage::vault_path(&data_root, &name).exists() {
                 hodl_tui::run_create(data_root, name, false)
             } else {

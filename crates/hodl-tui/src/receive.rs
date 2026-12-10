@@ -8,12 +8,12 @@
 //! [`crate::clipboard::ClipboardHandle`] (OSC 52 fallback works over SSH).
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use hodl_core::Address;
+use hodl_core::{Address, ChainId};
 use qrcode::QrCode;
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Style};
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::{Block, Borders, Paragraph};
 
 use crate::clipboard::ClipboardHandle;
@@ -161,55 +161,277 @@ pub fn half_block(top: bool, bot: bool) -> char {
 
 // ── Drawing ───────────────────────────────────────────────────────────────
 
+const BITCOIN: [&str; 12] = [
+    "000111111000",
+    "001111111100",
+    "011110101110",
+    "111100000111",
+    "111110110011",
+    "111110000111",
+    "111110110011",
+    "111110110011",
+    "111100000111",
+    "011110101110",
+    "001111111100",
+    "000111111000",
+];
+
+fn coin_art(chain: ChainId) -> (Color, [&'static str; 12]) {
+    match chain {
+        ChainId::Bitcoin => (Color::Rgb(247, 147, 26), BITCOIN),
+        ChainId::BitcoinTestnet => (Color::Rgb(155, 155, 155), BITCOIN),
+        ChainId::Dogecoin => (
+            Color::Rgb(196, 161, 70),
+            [
+                "000111111000",
+                "001111111100",
+                "011100001110",
+                "111101110111",
+                "111101111011",
+                "110001111011",
+                "111101111011",
+                "111101110111",
+                "111100001111",
+                "011111111110",
+                "001111111100",
+                "000111111000",
+            ],
+        ),
+        ChainId::Litecoin => (
+            Color::Rgb(166, 188, 220),
+            [
+                "000111111000",
+                "001111111100",
+                "011110011110",
+                "111110011111",
+                "111100111111",
+                "111000011111",
+                "110001111111",
+                "111001111111",
+                "111000001111",
+                "011111111110",
+                "001111111100",
+                "000111111000",
+            ],
+        ),
+        ChainId::BitcoinCash => (
+            Color::Rgb(101, 193, 80),
+            [
+                "000111111000",
+                "001111111100",
+                "011101011110",
+                "111000001111",
+                "111101100111",
+                "111100001111",
+                "111101100111",
+                "111101100111",
+                "111000001111",
+                "011101011110",
+                "001111111100",
+                "000111111000",
+            ],
+        ),
+        ChainId::Ethereum => (
+            Color::Rgb(142, 161, 234),
+            [
+                "000001100000",
+                "000011110000",
+                "000011110000",
+                "000111111000",
+                "001111111100",
+                "011111111110",
+                "000111111000",
+                "011000000110",
+                "001110011100",
+                "000111111000",
+                "000011110000",
+                "000001100000",
+            ],
+        ),
+        ChainId::BscMainnet => (
+            Color::Rgb(243, 186, 47),
+            [
+                "000001100000",
+                "000011110000",
+                "000110011000",
+                "001100001100",
+                "010001100010",
+                "110011110011",
+                "110011110011",
+                "010001100010",
+                "001100001100",
+                "000110011000",
+                "000011110000",
+                "000001100000",
+            ],
+        ),
+        ChainId::Monero => (
+            Color::Rgb(255, 102, 0),
+            [
+                "000111111000",
+                "001111111100",
+                "011111111110",
+                "111111111111",
+                "111011110111",
+                "111001100111",
+                "111010010111",
+                "111011110111",
+                "111011110111",
+                "011000000110",
+                "001111111100",
+                "000111111000",
+            ],
+        ),
+        ChainId::NavCoin => (
+            Color::Rgb(148, 117, 220),
+            [
+                "000111111000",
+                "001111111100",
+                "011111111110",
+                "111001101111",
+                "111000101111",
+                "111010001111",
+                "111011001111",
+                "111011101111",
+                "111011101111",
+                "011111111110",
+                "001111111100",
+                "000111111000",
+            ],
+        ),
+    }
+}
+
+fn coin_lines(chain: ChainId, scale: usize) -> Vec<Line<'static>> {
+    let (color, pixels) = coin_art(chain);
+    let mut lines = Vec::new();
+    for y in (0..12 * scale).step_by(2) {
+        let mut row = String::new();
+        for x in 0..12 * scale {
+            let top = pixels[y / scale].as_bytes()[x / scale] == b'1';
+            let bottom = pixels[(y + 1) / scale].as_bytes()[x / scale] == b'1';
+            row.push(half_block(top, bottom));
+        }
+        lines.push(Line::styled(
+            row,
+            Style::default().fg(color).bg(Color::Black),
+        ));
+    }
+    lines
+}
+
 pub fn draw(f: &mut Frame, area: Rect, state: &mut ReceiveState) {
+    let chain = state.address.chain();
     let block = Block::default()
         .title(" STINK.POCKET • Receive ")
         .borders(Borders::ALL)
         .style(Style::default().fg(Color::Cyan));
     let inner = block.inner(area);
     f.render_widget(block, area);
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
 
     let qr_height = state.qr_lines.len() as u16;
-    let info_height = 4u16; // address + path + flash + hint
+    let qr_width = state
+        .qr_lines
+        .first()
+        .map_or(0, |line| line.chars().count());
+    let address_height = state.address.as_str().len().div_ceil(inner.width as usize) as u16;
+    let info_height = address_height + 1;
+    let label = format!("{} // {}", chain.display_name(), chain.ticker());
+    let color = coin_art(chain).0;
+    let hint = "y copy • q / Esc back";
 
+    if usize::from(inner.width) < qr_width || inner.height < qr_height + info_height + 2 {
+        let lines = vec![
+            Line::styled(label, Style::default().fg(color)),
+            Line::raw(state.address.as_str()),
+            Line::raw("Enlarge terminal to scan QR"),
+            Line::raw(hint),
+        ];
+        f.render_widget(
+            Paragraph::new(lines)
+                .alignment(Alignment::Center)
+                .wrap(ratatui::widgets::Wrap { trim: false }),
+            inner,
+        );
+        return;
+    }
+
+    let remaining = inner.height - qr_height - info_height - 2;
+    let flash_height = u16::from(state.yank_flash.is_some() && remaining > 0);
+    let remaining = remaining - flash_height;
+    let scale = if remaining >= 12 && inner.width >= 24 {
+        2
+    } else if remaining >= 6 && inner.width >= 12 {
+        1
+    } else {
+        0
+    };
+    let art_height = (scale * 6) as u16;
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(qr_height),
             Constraint::Length(info_height),
+            Constraint::Length(art_height),
+            Constraint::Length(1),
+            Constraint::Length(flash_height),
+            Constraint::Length(1),
             Constraint::Min(0),
         ])
         .split(inner);
 
-    // QR block.
     let qr_lines: Vec<Line> = state
         .qr_lines
         .iter()
         .map(|l| Line::from(l.as_str()))
         .collect();
-    let qr_para = Paragraph::new(qr_lines)
-        .style(Style::default().fg(Color::White).bg(Color::Black))
-        .alignment(Alignment::Center);
-    f.render_widget(qr_para, chunks[0]);
-
-    // Info rows.
-    let addr_style = Style::default().fg(Color::White);
-    let path_style = Style::default().fg(Color::DarkGray);
-    let flash_style = Style::default().fg(Color::Green);
-    let hint_style = Style::default().fg(Color::DarkGray);
+    f.render_widget(
+        Paragraph::new(qr_lines)
+            .style(Style::default().fg(Color::White).bg(Color::Black))
+            .alignment(Alignment::Center),
+        chunks[0],
+    );
 
     let info_lines = vec![
-        Line::from(Span::styled(state.address.as_str().to_string(), addr_style)),
-        Line::from(Span::styled(state.deriv_path.clone(), path_style)),
-        Line::from(Span::styled(
-            state.yank_flash.as_deref().unwrap_or("").to_string(),
-            flash_style,
-        )),
-        Line::from(Span::styled("y copy • q / Esc back", hint_style)),
+        Line::styled(state.address.as_str(), Style::default().fg(Color::White)),
+        Line::styled(
+            state.deriv_path.as_str(),
+            Style::default().fg(Color::DarkGray),
+        ),
     ];
-
-    let info_para = Paragraph::new(info_lines).alignment(Alignment::Center);
-    f.render_widget(info_para, chunks[1]);
+    f.render_widget(
+        Paragraph::new(info_lines)
+            .alignment(Alignment::Center)
+            .wrap(ratatui::widgets::Wrap { trim: false }),
+        chunks[1],
+    );
+    if scale > 0 {
+        f.render_widget(
+            Paragraph::new(coin_lines(chain, scale)).alignment(Alignment::Center),
+            chunks[2],
+        );
+    }
+    f.render_widget(
+        Paragraph::new(Line::styled(label, Style::default().fg(color)))
+            .alignment(Alignment::Center),
+        chunks[3],
+    );
+    f.render_widget(
+        Paragraph::new(Line::styled(
+            state.yank_flash.as_deref().unwrap_or(""),
+            Style::default().fg(Color::Green),
+        ))
+        .alignment(Alignment::Center),
+        chunks[4],
+    );
+    f.render_widget(
+        Paragraph::new(Line::styled(hint, Style::default().fg(Color::DarkGray)))
+            .alignment(Alignment::Center),
+        chunks[5],
+    );
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
@@ -217,6 +439,46 @@ pub fn draw(f: &mut Frame, area: Rect, state: &mut ReceiveState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coin_art_and_receive_layout_for_all_chains() {
+        use ratatui::{Terminal, backend::TestBackend};
+        let chains = [
+            ChainId::Bitcoin,
+            ChainId::BitcoinTestnet,
+            ChainId::Litecoin,
+            ChainId::Dogecoin,
+            ChainId::BitcoinCash,
+            ChainId::NavCoin,
+            ChainId::Ethereum,
+            ChainId::BscMainnet,
+            ChainId::Monero,
+        ];
+        for chain in chains {
+            let (_, pixels) = coin_art(chain);
+            assert!(
+                pixels
+                    .iter()
+                    .all(|row| row.len() == 12 && row.bytes().all(|b| b == b'0' || b == b'1'))
+            );
+            for (width, height) in [(100, 50), (42, 30), (38, 22), (20, 12), (2, 2)] {
+                let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+                let mut state = ReceiveState::new(
+                    Address::new("synthetic-test-address", chain),
+                    "m/0/0".into(),
+                );
+                terminal.draw(|f| draw(f, f.area(), &mut state)).unwrap();
+                if width >= 38 {
+                    let buffer = terminal.backend().buffer();
+                    let text: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
+                    assert!(text.contains(chain.ticker()), "{chain:?} {width}x{height}");
+                    assert!(text.contains("y copy"), "{chain:?} {width}x{height}");
+                }
+            }
+            assert_eq!(coin_lines(chain, 1).len(), 6);
+            assert_eq!(coin_lines(chain, 2).len(), 12);
+        }
+    }
 
     #[test]
     fn half_block_all_cases() {

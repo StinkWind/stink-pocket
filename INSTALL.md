@@ -5,13 +5,24 @@ Source release targeting Linux; tested with the installed Rust 1.95.0 toolchain.
 ```sh
 git clone https://github.com/StinkWind/stink-pocket.git
 cd stink-pocket
-git checkout v0.7.1-STK
 cargo build --locked --release -p hodl
-install -Dm755 target/release/hodl "$HOME/.local/bin/stink-pocket"
+mkdir -p "$HOME/.local/bin"
+install -m755 --backup=numbered target/release/hodl "$HOME/.local/bin/stink-pocket"
 ```
 
-Ensure `~/.local/bin` is on PATH. Use `stink-pocket --help` for commands, `stink-pocket init` to create and `stink-pocket restore` to restore. Bare invocation opens the default vault or onboarding if absent. Never paste recovery words into shell commands. Configure `[ui] splash = false` in the existing HODL config to disable the intro.
+Ensure `~/.local/bin` is on PATH. Run `stink-pocket` to open the Wallet Manager. Choose Create New Wallet, enter a unique name, and follow the recovery-phrase and vault-password prompts. Restore Wallet uses an existing recovery phrase. Unlock Wallet lists locally existing vaults; Manage Wallets handles renaming and confirmed removal. CLI commands remain available via `stink-pocket --help`. Close other sessions using a wallet before renaming or removing it. Never paste recovery words into shell commands. Configure `[ui] splash = false` in the existing HODL config to disable the intro.
 
-Compatibility: the upstream HODL data/config namespaces and keyring service remain deliberately unchanged. Back up existing encrypted vaults and confirm recovery before migrating. A new install must not overwrite an existing executable without review. Removing only the installed `stink-pocket` executable leaves wallets and configuration intact; do not delete any wallet state to uninstall.
+Compatibility: the upstream HODL data/config namespaces and keyring service remain deliberately unchanged. Back up existing encrypted vaults and confirm recovery before migrating. The install command keeps a numbered backup of an existing executable; review any existing installation before updating. Removing only the installed `stink-pocket` executable leaves wallets and configuration intact; do not delete any wallet state to uninstall.
 
 Tests: `cargo test --locked --workspace`. Source builds are provided; no platform package, installer, signed binary or reproducible-build claim is included.
+
+## Fresh, isolated profile
+
+No wallet, recovery phrase, password, keyring entry, personal config, scan cache or host-specific launcher is shipped. On a clean user account the wallet list starts empty. If you already run HODL and want an independent data/config profile, launch with separate XDG directories (leave keyring auto-unlock disabled because its service identifier is shared):
+
+```sh
+XDG_DATA_HOME="$HOME/.local/share/stink-pocket-profile" \
+  XDG_CONFIG_HOME="$HOME/.config/stink-pocket-profile" stink-pocket
+```
+
+Use the same environment every time you open this isolated profile. Keep the recovery phrase offline; removing a vault without a recoverable backup may permanently lose access to funds.

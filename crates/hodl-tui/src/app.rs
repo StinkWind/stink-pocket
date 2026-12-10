@@ -23,6 +23,7 @@ use crate::addresses::{self, AddressesAction, AddressesState};
 use crate::clipboard::ClipboardHandle;
 use crate::help::{HelpAction, HelpOverlay};
 use crate::lock::{self, Outcome as LockOutcome};
+use crate::manager::{self, Action as ManagerAction};
 use crate::onboarding::{self, OnboardingMode, OnboardingOutcome, OnboardingState};
 use crate::receive::{self, ReceiveAction, ReceiveState};
 use crate::scan_cache::ScanCache;
@@ -42,6 +43,7 @@ enum TofuOrigin {
 // Box large variants to keep the enum footprint smaller.
 #[allow(clippy::large_enum_variant)]
 enum Screen {
+    Manager,
     Lock,
     Onboarding(Box<OnboardingState>),
     Accounts(Box<AccountState>),
@@ -60,6 +62,7 @@ enum Screen {
 }
 
 pub struct App {
+    managed: bool,
     data_root: PathBuf,
     wallet: Option<Wallet>,
     unlocked: Option<UnlockedWallet>,
@@ -85,6 +88,28 @@ pub struct App {
 }
 
 impl App {
+    pub fn new_manager(data_root: PathBuf) -> Result<Self> {
+        let config = load_config(&data_root);
+        let idle_timeout = idle_timeout_from_config(&config);
+        let clipboard = ClipboardHandle::new()?;
+        let known_hosts = load_known_hosts(&data_root);
+        Ok(Self {
+            managed: true,
+            data_root,
+            wallet: None,
+            unlocked: None,
+            config,
+            screen: Screen::Manager,
+            idle_timeout,
+            last_activity: Instant::now(),
+            clipboard,
+            help_overlay: None,
+            tofu_overlay: None,
+            known_hosts,
+            scan_cache: None,
+        })
+    }
+
     pub fn new_unlock(data_root: PathBuf, wallet_name: String) -> Result<Self> {
         let wallet = Wallet::open(&data_root, &wallet_name)?;
         let config = load_config(&data_root);
@@ -92,6 +117,7 @@ impl App {
         let clipboard = ClipboardHandle::new()?;
         let known_hosts = load_known_hosts(&data_root);
         Ok(Self {
+            managed: false,
             data_root,
             wallet: Some(wallet),
             unlocked: None,
@@ -119,6 +145,7 @@ impl App {
             use_keyring,
         );
         Ok(Self {
+            managed: false,
             data_root,
             wallet: None,
             unlocked: None,
@@ -146,6 +173,7 @@ impl App {
             use_keyring,
         );
         Ok(Self {
+            managed: false,
             data_root,
             wallet: None,
             unlocked: None,
@@ -172,6 +200,7 @@ impl App {
         let clipboard = ClipboardHandle::new()?;
         let known_hosts = load_known_hosts(&data_root);
         Ok(Self {
+            managed: false,
             data_root,
             wallet: Some(wallet),
             unlocked: None,
@@ -193,6 +222,22 @@ impl App {
     {
         loop {
             match &self.screen {
+                Screen::Manager => match manager::event_loop(terminal, &self.data_root)? {
+                    ManagerAction::Quit => return Ok(()),
+                    ManagerAction::Unlock(name) => {
+                        self.wallet = Some(Wallet::open(&self.data_root, &name)?);
+                        self.screen = Screen::Lock;
+                    }
+                    ManagerAction::Onboard(mode, name) => {
+                        self.screen =
+                            Screen::Onboarding(Box::new(OnboardingState::new_with_keyring(
+                                mode,
+                                self.data_root.clone(),
+                                name,
+                                false,
+                            )));
+                    }
+                },
                 Screen::Lock => {
                     let wallet = match &self.wallet {
                         Some(w) => w,
@@ -200,6 +245,13 @@ impl App {
                     };
                     match lock::event_loop(terminal, wallet, self.idle_timeout, &self.data_root)? {
                         LockOutcome::Quit => return Ok(()),
+                        LockOutcome::Back => {
+                            if !self.managed {
+                                return Ok(());
+                            }
+                            self.wallet = None;
+                            self.screen = Screen::Manager;
+                        }
                         LockOutcome::AutoLocked => continue,
                         LockOutcome::SwitchWallet(name) => {
                             // Re-lock: discard current unlocked state, load the new vault.
@@ -249,6 +301,12 @@ impl App {
                     };
                     match onboarding::event_loop(terminal, ob_state)? {
                         OnboardingOutcome::Quit => return Ok(()),
+                        OnboardingOutcome::Back => {
+                            if !self.managed {
+                                return Ok(());
+                            }
+                            self.screen = Screen::Manager;
+                        }
                         OnboardingOutcome::Created(w) | OnboardingOutcome::Restored(w) => {
                             self.wallet = Some(w);
                             self.screen = Screen::Lock;

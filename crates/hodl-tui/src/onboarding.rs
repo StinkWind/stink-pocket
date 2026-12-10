@@ -36,6 +36,7 @@ pub enum OnboardingOutcome {
     Created(Wallet),
     Restored(Wallet),
     Quit,
+    Back,
 }
 
 /// Top-level onboarding mode.
@@ -548,7 +549,7 @@ where
                 }
 
                 if k.code == KeyCode::Esc && state.form.mode == FormMode::Normal {
-                    return Ok(OnboardingOutcome::Quit);
+                    return Ok(OnboardingOutcome::Back);
                 }
 
                 handle_form_key(&mut state.form, k);
@@ -610,8 +611,12 @@ impl ClonePhrase for Phase {
 fn draw_form_phase(f: &mut ratatui::Frame, area: Rect, state: &mut OnboardingState) {
     let block = Block::default()
         .title(match state.mode {
-            OnboardingMode::Create => " STINK.POCKET • Create wallet ",
-            OnboardingMode::Restore => " STINK.POCKET • Restore wallet ",
+            OnboardingMode::Create => {
+                format!(" STINK.POCKET • Create wallet // {} ", state.wallet_name)
+            }
+            OnboardingMode::Restore => {
+                format!(" STINK.POCKET • Restore wallet // {} ", state.wallet_name)
+            }
         })
         .borders(Borders::ALL);
     let inner = block.inner(area);
@@ -640,7 +645,7 @@ fn draw_form_phase(f: &mut ratatui::Frame, area: Rect, state: &mut OnboardingSta
         let mode_hint = if state.form.mode == FormMode::Insert {
             "Esc to Normal • Tab/j/k focus • h/l select option"
         } else {
-            "i to edit • Tab/j/k focus • h/l select option • Esc quit"
+            "i to edit • Tab/j/k focus • h/l select option • Esc back"
         };
         let p = Paragraph::new(Line::from(Span::styled(
             mode_hint,

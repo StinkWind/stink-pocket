@@ -13,6 +13,7 @@ pub mod clipboard;
 pub mod format;
 pub mod help;
 pub mod lock;
+mod manager;
 pub mod onboarding;
 pub mod receive;
 pub mod retry;
@@ -36,6 +37,12 @@ use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 
 pub use app::DEFAULT_IDLE_TIMEOUT;
+
+pub fn run_manager(data_root: PathBuf) -> Result<()> {
+    let splash_enabled = splash_enabled_from_data_root(&data_root);
+    let mut app = app::App::new_manager(data_root)?;
+    with_terminal(splash_enabled, |terminal| app.run(terminal))
+}
 
 /// Run the lock-screen TUI against an existing vault.
 ///

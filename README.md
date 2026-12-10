@@ -2,16 +2,16 @@
 
 # STINK.POCKET
 
-**STINKWIND // CRYPTO TOOLS** · Hardened edition · v0.7.1-STK · 2026-12-06
+**STINKWIND // CRYPTO TOOLS** · Hardened edition · v0.7.1-STK · source update 2026-12-10
 
 A terminal-first self-custody cryptocurrency wallet for Linux, adapted from [HODL v0.7.1](https://github.com/kryptic-sh/hodl/tree/v0.7.1). Rust + Ratatui. No full-node sync required; network endpoints provide chain data.
 
-[Installation](INSTALL.md) · [Security model and limitations](SECURITY.md) · [Release notes](RELEASE_NOTES.md) · [Latest release](https://github.com/StinkWind/stink-pocket/releases/tag/v0.7.1-STK)
+[Installation](INSTALL.md) · [Security model and limitations](SECURITY.md) · [Release notes](RELEASE_NOTES.md) · [Initial tagged release](https://github.com/StinkWind/stink-pocket/releases/tag/v0.7.1-STK)
 
 | Feature | Description |
 | --- | --- |
-| Wallet management | Create and restore BIP-39 wallets; lock, unlock and manage accounts. |
-| Send / receive | Build, sign and broadcast supported transactions; display receiving addresses and QR codes. |
+| Wallet management | Startup wallet manager: create, restore, unlock, rename and remove named BIP-39 wallets. |
+| Send / receive | Build, sign and broadcast supported transactions; display receiving addresses, QR codes and chain-specific pixel art. |
 | Balance monitoring | View supported chain balances; configured ERC-20/BEP-20 token balances. |
 | Local vault | Argon2id and ChaCha20-Poly1305 encrypted seed storage. |
 | STINK.BOOT | Typed ASCII skull, phosphor raster, acquisition meter and release metadata; any key skips the animation. |
@@ -22,6 +22,8 @@ Bitcoin (including testnet), Litecoin, Dogecoin, Bitcoin Cash, NavCoin, Ethereum
 
 ## What's changed
 
+- Native startup wallet manager with typed deletion confirmation and duplicate-name checks.
+- Chain-specific pixel art below receiving QR codes, with compact layouts on small terminals.
 - Rebranded terminal interface and command help as STINK.POCKET.
 - Restored Electrum TLS handshake signature verification while retaining trust-on-first-use certificate pinning.
 - Private new vault files (0600 on Unix), restrictive new wallet directories (0700), unique temporary file, synced write and no-clobber persistence.
@@ -34,10 +36,13 @@ Install Rust 1.95 and native build dependencies (see [INSTALL.md](INSTALL.md)).
 
 ```sh
 cargo build --locked --release -p hodl
-install -Dm755 target/release/hodl "$HOME/.local/bin/stink-pocket"
+mkdir -p "$HOME/.local/bin"
+install -m755 --backup=numbered target/release/hodl "$HOME/.local/bin/stink-pocket"
 stink-pocket --version
 stink-pocket
 ```
+
+On first launch, choose **Create New Wallet** and enter a unique name, or choose **Restore Wallet** if you already have a recovery phrase. The repository contains no pre-created wallet or user profile. Use Esc to return from the lock screen (twice from password-entry mode).
 
 The compiled upstream package version remains 0.7.1; `v0.7.1-STK` identifies this downstream source release. Existing HODL config, vault paths and keyring service identifiers intentionally remain compatible. Do not run both programs against the same wallet concurrently. Back up and verify recovery before upgrading.
 

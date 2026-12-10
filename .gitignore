@@ -25,3 +25,14 @@
 .env.*
 known_hosts*
 !known_hosts.rs
+
+# Additional generated wallet/profile state
+*.meta.toml
+*.cache
+**/wallets/
+**/cache/
+address_book.toml
+/config.toml
+*.pem
+*.key
+*.seed
